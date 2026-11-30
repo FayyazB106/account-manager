@@ -33,6 +33,8 @@ CREATE TABLE account (
     billing_period_months INTEGER NOT NULL DEFAULT 0,
     amount                REAL,
     currency              TEXT NOT NULL DEFAULT 'USD', -- the currency `amount` is in (each account has its own)
+    variable_count        INTEGER CHECK (variable_count BETWEEN 1 AND 120), -- own averaging period for variable billing (NULL = use the setting)
+    variable_unit         TEXT CHECK (variable_unit IN ('cycles', 'months', 'years')),
     rotate_every_days     INTEGER,
     status                TEXT NOT NULL DEFAULT 'active'
                           CHECK (status IN ('active', 'inactive')),
@@ -95,6 +97,7 @@ CREATE TABLE payment (
     note          TEXT,
     attachment_id TEXT REFERENCES attachment (id) ON DELETE SET NULL,
     source        TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual', 'auto')),
+    kind          TEXT CHECK (kind IN ('subscription', 'top_up', 'other')), -- optional: what it was for (NULL = not set)
     created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX idx_payment_account ON payment (account_id);

@@ -89,7 +89,7 @@ function rotationStatus(changedAt: string, everyDays?: number): PaymentStatus {
 
 // AmountText shows an amount in its own currency, with its conversions small and grey in
 // brackets: "SAR 12.00 ($3.20 / EUR 2.90)".
-function AmountText({ amount, code, currencies }: { amount: number; code: string; currencies: Currency[] }) {
+export function AmountText({ amount, code, currencies }: { amount: number; code: string; currencies: Currency[] }) {
   const { main, others } = amountParts(amount, code, currencies);
   // Each part is its own left-to-right island inside the page's own direction, so in
   // Arabic the main amount sits at the right (the start of the line) with the
@@ -268,7 +268,20 @@ export function AccountGeneral({
                 : <span className="muted">{t("accounts.breachNone")}</span>}</dd>
             </div>
           )}
-          <div><dt>{t("accounts.amount")}</dt><dd>{account.amount != null ? <AmountText amount={account.amount} code={account.currency || "USD"} currencies={currencies} /> : "—"}</dd></div>
+          <div><dt>{t("accounts.amount")}</dt><dd>
+            {account.amount != null && account.amount > 0
+              ? <AmountText amount={account.amount} code={account.currency || "USD"} currencies={currencies} />
+              : account.variable_amount
+                ? (
+                  <span>
+                    <bdi dir="ltr">~</bdi><AmountText amount={account.variable_amount} code={account.currency || "USD"} currencies={currencies} />
+                    {" "}<span className="muted" style={{ fontSize: "0.85em" }}>{account.variable_recent ? t("accounts.variableAvg") : t("accounts.variableLast")}</span>
+                  </span>
+                )
+                : account.amount != null
+                  ? <AmountText amount={account.amount} code={account.currency || "USD"} currencies={currencies} />
+                  : "—"}
+          </dd></div>
           <div>
             <dt>{t("accounts.nextPaymentShort")}</dt>
             <dd>{account.next_payment_date ? <PaymentCell date={account.next_payment_date} /> : "—"}</dd>

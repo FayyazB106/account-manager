@@ -64,11 +64,11 @@ export function ImportHistoryModal({
         {/* What the file should look like. */}
         <table className="import-sample" dir="ltr" aria-label={t("payments.importExample")}>
           <thead>
-            <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+            <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
           </thead>
           <tbody>
-            <tr><th>1</th><td>2025-01-15</td><td>49.99</td><td>USD</td><td>January renewal</td></tr>
-            <tr><th>2</th><td>2025-02-15</td><td>49.99</td><td></td><td></td></tr>
+            <tr><th>1</th><td>2025-01-15</td><td>49.99</td><td>USD</td><td>January renewal</td><td>subscription</td></tr>
+            <tr><th>2</th><td>2025-02-15</td><td>20</td><td></td><td></td><td>top up</td></tr>
           </tbody>
         </table>
         <ul className="import-rules muted">
@@ -76,6 +76,7 @@ export function ImportHistoryModal({
           <li>{t("payments.importColB")}</li>
           <li>{t("payments.importColC", { currency: accountCurrency })}</li>
           <li>{t("payments.importColD")}</li>
+          <li>{t("payments.importColE")}</li>
           <li>{t("payments.importNoHeader")}</li>
         </ul>
 

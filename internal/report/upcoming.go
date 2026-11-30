@@ -17,11 +17,12 @@ const UpcomingHour = 8
 // UpcomingItem is one payment projected to fall in a given month — the same rows
 // the Finance → Monthly Costs page lists under a month.
 type UpcomingItem struct {
-	Service  string
-	Login    string
-	Date     time.Time
-	Amount   float64 // in Currency, as stored on the account
-	Currency string  // currency of Amount ("USD" if unset)
+	Service   string
+	Login     string
+	Date      time.Time
+	Amount    float64 // in Currency, as stored on the account
+	Currency  string  // currency of Amount ("USD" if unset)
+	Estimated bool    // Amount is a variable-billing average, not an amount entered on the account
 }
 
 // addMonthsClamped adds `add` months to base, clamping the day to the target
@@ -48,7 +49,16 @@ func ProjectMonth(accounts []store.AccountListItem, month time.Time) []UpcomingI
 	target := monthIndex(month)
 	var out []UpcomingItem
 	for _, a := range accounts {
-		if a.Status != "active" || a.Amount == nil || *a.Amount <= 0 || a.NextPaymentDate == nil {
+		if a.Status != "active" || a.NextPaymentDate == nil {
+			continue
+		}
+		amount, estimated := 0.0, false
+		if a.Amount != nil && *a.Amount > 0 {
+			amount = *a.Amount
+		} else if a.VariableAmount != nil && *a.VariableAmount > 0 {
+			amount, estimated = *a.VariableAmount, true
+		}
+		if amount <= 0 {
 			continue
 		}
 		login := ""
@@ -57,7 +67,7 @@ func ProjectMonth(accounts []store.AccountListItem, month time.Time) []UpcomingI
 		}
 		start := dateOnly(*a.NextPaymentDate)
 		push := func(d time.Time) {
-			out = append(out, UpcomingItem{Service: a.Service, Login: login, Date: d, Amount: *a.Amount, Currency: a.Currency})
+			out = append(out, UpcomingItem{Service: a.Service, Login: login, Date: d, Amount: amount, Currency: a.Currency, Estimated: estimated})
 		}
 		if a.BillingPeriodMonths <= 0 {
 			if monthIndex(start) == target {
@@ -110,5 +120,10 @@ func (s *Service) UpcomingNow(ctx context.Context) (time.Time, []UpcomingItem, *
 	if err != nil {
 		return month, nil, nil, err
 	}
-	return month, ProjectMonth(accounts, month), NewConverter(currencies), nil
+	conv := NewConverter(currencies)
+	// Variable-billing accounts (a cycle but no amount) are projected at their average cost.
+	if payments, perr := s.Payments.ListAll(ctx); perr == nil {
+		ApplyVariableBilling(accounts, payments, conv, DefaultVariableConfig, now)
+	}
+	return month, ProjectMonth(accounts, month), conv, nil
 }

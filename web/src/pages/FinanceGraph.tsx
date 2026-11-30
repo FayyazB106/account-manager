@@ -14,7 +14,7 @@ interface MonthData {
   label: string;     // English axis label (e.g. "Oct", "Jan 2027")
   monthDate: Date;   // first of the month, for localized labels
   value: number; // USD total
-  items: { id: string; service: string; login?: string; amount: number; date: string }[];
+  items: { id: string; service: string; login?: string; amount: number; date: string; estimated?: boolean }[];
 }
 
 function daysInMonth(y: number, m: number): number { return new Date(y, m + 1, 0).getDate(); }
@@ -48,7 +48,7 @@ function projectMonths(accounts: AccountListItem[]): MonthData[] {
     const period = a.billing_period_months;
     const startPay = new Date(a.next_payment_date);
     const push = (i: number, occ: Date) => {
-      if (i >= 0 && i < 12) { months[i].value += a.amount!; months[i].items.push({ id: a.id, service: a.service, login: a.login, amount: a.amount!, date: isoDay(occ) }); }
+      if (i >= 0 && i < 12) { months[i].value += a.amount!; months[i].items.push({ id: a.id, service: a.service, login: a.login, amount: a.amount!, date: isoDay(occ), estimated: a.amount_estimated }); }
     };
     if (period <= 0) { push(idxOf(startPay), startPay); continue; }
     for (let k = 0; k < 200; k++) {
@@ -142,7 +142,7 @@ export function FinanceGraph() {
                           {it.login && <span className="muted md-login">{it.login}</span>}
                           <span className="muted md-date">{it.date}</span>
                         </span>
-                        <span dir="ltr">{fmtMoney(ccy, it.amount * fx)}</span>
+                        <span dir="ltr">{it.estimated ? "~" : ""}{fmtMoney(ccy, it.amount * fx)}</span>
                       </li>
                     ))}
                   </ul>

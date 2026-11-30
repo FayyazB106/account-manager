@@ -97,6 +97,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /accounts/{id}", s.requireAuth(s.updateAccount))
 	mux.HandleFunc("DELETE /accounts/{id}", s.requireAuth(s.deleteAccount))
 	mux.HandleFunc("PATCH /accounts/{id}/status", s.requireAuth(s.setAccountStatus))
+	mux.HandleFunc("PUT /accounts/{id}/variable-range", s.requireAuth(s.setVariableRange))
 	mux.HandleFunc("POST /accounts/{id}/extend", s.requireAuth(s.extendAccount))
 	mux.HandleFunc("GET /accounts/secrets", s.requireAuth(s.revealAllSecrets))
 	mux.HandleFunc("GET /accounts/{id}/reveal", s.requireAuth(s.revealAccount))
@@ -254,6 +255,10 @@ var errorCodes = map[string]string{
 	"cannot delete the last admin":                                    "last_admin",
 	"category not found":                                              "category_not_found",
 	"every seat must be a user from the Users list":                   "seat_not_user",
+	"type must be subscription, top_up or other":                      "payment_type_invalid",
+	"variable billing period must be a number between 1 and 120":      "variable_range_invalid",
+	"variable billing unit must be cycles, months or years":           "variable_range_invalid",
+	"variable range needs both a count and a unit, or neither":        "variable_range_invalid",
 	"currency not found":                                              "currency_not_found",
 	"currency is still used by accounts; change their currency first": "currency_in_use",
 	"currency must be a 3-letter code":                                "currency_invalid",

@@ -69,6 +69,7 @@ var auditRoutes = []auditRoute{
 	{"GET", regexp.MustCompile(`^/accounts/[^/]+/history/[^/]+/reveal$`), "account.history_reveal"},
 	{"PATCH", regexp.MustCompile(`^/accounts/[^/]+/status$`), "account.status"},
 	{"POST", regexp.MustCompile(`^/accounts/[^/]+/extend$`), "account.extend"},
+	{"PUT", regexp.MustCompile(`^/accounts/[^/]+/variable-range$`), "account.variable_range"},
 	{"POST", regexp.MustCompile(`^/accounts/[^/]+/payments$`), "payment.add"},
 	{"POST", regexp.MustCompile(`^/accounts/[^/]+/payments/import$`), "payment.import"},
 	{"PUT", regexp.MustCompile(`^/payments/[^/]+$`), "payment.update"},

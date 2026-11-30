@@ -44,7 +44,7 @@ func WritePaymentsSheet(f *excelize.File, sheet string, payments []store.Payment
 	for _, c := range active {
 		header = append(header, tx.amount+" ("+c.Code+")")
 	}
-	header = append(header, tx.paidIn, tx.note, tx.invoice)
+	header = append(header, tx.paidIn, tx.kind, tx.note, tx.invoice)
 	_ = f.SetSheetRow(sheet, "A1", &header)
 
 	for i, p := range payments {
@@ -63,7 +63,7 @@ func WritePaymentsSheet(f *excelize.File, sheet string, payments []store.Payment
 		for _, c := range active {
 			row = append(row, conv.AmountIn(p.Amount, p.Currency, c))
 		}
-		row = append(row, p.Currency, note, invoice)
+		row = append(row, p.Currency, paymentKindLabel(tx, p.Type), note, invoice)
 		cell, _ := excelize.CoordinatesToCellName(1, i+2)
 		_ = f.SetSheetRow(sheet, cell, &row)
 	}
@@ -81,7 +81,7 @@ func WritePaymentsSheet(f *excelize.File, sheet string, payments []store.Payment
 		}
 		total = append(total, Round2(sum))
 	}
-	total = append(total, "", "", "")
+	total = append(total, "", "", "", "")
 	cell, _ := excelize.CoordinatesToCellName(1, len(payments)+2)
 	_ = f.SetSheetRow(sheet, cell, &total)
 }
@@ -124,4 +124,20 @@ func PreviousMonth(now time.Time) (from, to time.Time, label string) {
 	to = first.AddDate(0, 0, -1)
 	from = time.Date(to.Year(), to.Month(), 1, 0, 0, 0, 0, now.Location())
 	return from, to, from.Format("2006-01")
+}
+
+// paymentKindLabel is a payment's type worded for the sheet ("" when not set).
+func paymentKindLabel(tx sheetText, kind *string) string {
+	if kind == nil {
+		return ""
+	}
+	switch *kind {
+	case "subscription":
+		return tx.kinds[0]
+	case "top_up":
+		return tx.kinds[1]
+	case "other":
+		return tx.kinds[2]
+	}
+	return ""
 }

@@ -46,6 +46,7 @@ timestamp, actor, action, target, ip, result[, detail]
 | `account.update` | Account edited (may include a password change). |
 | `account.delete` | Account deleted. |
 | `account.status` | Account activated / deactivated. |
+| `account.variable_range` | An account's own averaging range for variable billing was set (Finance → Variable Billing → Set Range). |
 | `account.extend` | Renewal/expiry date rolled forward one billing period (via "Mark as paid"). |
 | `payment.add` | A payment was added to an account's history. |
 | `payment.import` | Payments were imported into an account's history from a file (Import History). |

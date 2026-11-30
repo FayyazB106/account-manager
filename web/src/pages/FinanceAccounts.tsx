@@ -115,10 +115,12 @@ export function FinanceAccounts() {
   }, [baseList, catFilter, billingFilter, userFilter, sortKey, sortDir]);
 
   const total = rows.reduce((sum, a) => sum + rate(a), 0);
-  const anyApprox = rows.some((a) =>
-    rate(a) > 0 &&
-    !((mode === "monthly" && a.billing_period_months === 1) || (mode === "yearly" && a.billing_period_months === 12))
-  );
+  // A value is exact only for a real (not averaged) amount whose billing period matches the
+  // displayed period; everything else is derived or averaged and gets a "~".
+  const isExact = (a: AccountListItem) =>
+    !a.amount_estimated &&
+    ((mode === "monthly" && a.billing_period_months === 1) || (mode === "yearly" && a.billing_period_months === 12));
+  const anyApprox = rows.some((a) => rate(a) > 0 && !isExact(a));
 
   // Export all currencies at once (not just the on-screen one), mirroring the
   // Payments export: an Amount column and an Avg-Cost column per active currency,
@@ -139,7 +141,9 @@ export function FinanceAccounts() {
       a.login ?? "",
       a.seats.length,
       namedUsers(seatNames(a)),
-      ...activeCcys.map((c) => (a.amount != null ? conv(a.amount, c.code, c.rate) : "")),
+      // An average is not an amount you entered, so the Amount columns leave it blank (the
+      // average-cost columns below still include it, like the screen).
+      ...activeCcys.map((c) => (a.amount != null && !a.amount_estimated ? conv(a.amount, c.code, c.rate) : "")),
       ownCurrency.get(a.id) ?? "USD",
       billingLabel(t, a.billing_period_months, a.amount),
       ...activeCcys.map((c) => conv(rate(a), c.code, c.rate)),
@@ -173,9 +177,7 @@ export function FinanceAccounts() {
   function rateCell(a: AccountListItem): string {
     const v = rate(a);
     if (v <= 0) return "—";
-    const exact = (mode === "monthly" && a.billing_period_months === 1) ||
-      (mode === "yearly" && a.billing_period_months === 12);
-    return `${exact ? "" : "~"}${money(v)}`;
+    return `${isExact(a) ? "" : "~"}${money(v)}`;
   }
 
   return (
@@ -245,7 +247,7 @@ export function FinanceAccounts() {
               <td className="nowrap">{a.login ?? "—"}</td>
               <td>{a.seats.length > 0 ? a.seats.length : "—"}</td>
               <td className="wrap-cell">{namedUsers(seatNames(a)) || "—"}</td>
-              <td><span dir="ltr">{a.amount != null ? `${money(a.amount)} · ${billingLabel(t, a.billing_period_months, a.amount)}` : billingLabel(t, a.billing_period_months)}</span></td>
+              <td><span dir="ltr">{a.amount != null ? `${a.amount_estimated ? "~" : ""}${money(a.amount)} · ${billingLabel(t, a.billing_period_months, a.amount)}` : billingLabel(t, a.billing_period_months)}</span></td>
               <td><span dir="ltr">{rateCell(a)}</span></td>
             </tr>
           ))}

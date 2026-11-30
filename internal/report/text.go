@@ -184,12 +184,14 @@ func settingsSendEmails(l Lang) string {
 // sheetText is the wording of the payments spreadsheet in one language. The Arabic
 // terms are the ones the app's own Arabic UI uses for the same columns.
 type sheetText struct {
-	sheet, date, service, category, users, amount, paidIn, note, invoice, total string
+	sheet, date, service, category, users, amount, paidIn, kind, note, invoice, total string
+	// the labels of the three payment types, in the order subscription, top up, other
+	kinds [3]string
 }
 
 func sheetTexts(l Lang) sheetText {
 	if l == LangAR {
-		return sheetText{"المدفوعات", "التاريخ", "الخدمة", "الفئة", "المستخدمون", "المبلغ", "تم الدفع بـ", "ملاحظة", "الفاتورة", "الإجمالي"}
+		return sheetText{"المدفوعات", "التاريخ", "الخدمة", "الفئة", "المستخدمون", "المبلغ", "تم الدفع بـ", "النوع", "ملاحظة", "الفاتورة", "الإجمالي", [3]string{"اشتراك", "شحن رصيد", "أخرى"}}
 	}
-	return sheetText{"Payments", "Date", "Service", "Category", "Users", "Amount", "Paid in", "Note", "Invoice", "Total"}
+	return sheetText{"Payments", "Date", "Service", "Category", "Users", "Amount", "Paid in", "Type", "Note", "Invoice", "Total", [3]string{"Subscription", "Top up", "Other"}}
 }

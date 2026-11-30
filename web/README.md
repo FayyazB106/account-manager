@@ -27,7 +27,7 @@ npx tsc --noEmit   # type-check only
   lives in an httpOnly cookie and is exchanged silently on startup / 401.
 - **Accounts**: list with search + status/payment/rotation filters (the status filter includes **Pending**: active recurring accounts whose payment is overdue, the orange dot) + sortable
   columns; detail view; add/edit form; reveal/copy; extend/activate/deactivate;
-  each account has its own currency (`account.currency`; anything that adds amounts up passes the
+  variable billing: a recurring account with no amount gets a server-side average cost per cycle (`variable_amount`, `report.ApplyVariableBilling`: subscription payments in the last N cycles/months/years default last 6 cycles, divided by the cycles covered; an account can override it with `variable_count`/`variable_unit`, set via `PUT /accounts/{id}/variable-range` and the "Set Range" modal in `FinanceVariable.tsx`; schema v19); `withUsdAmounts` uses it and sets `amount_estimated` so Finance pages show a "~", and `FinanceVariable.tsx` lists these accounts; payments have an optional `type` (subscription / top_up / other, DB column `kind`; `paymentType.ts`); each account has its own currency (`account.currency`; anything that adds amounts up passes the
   accounts through `withUsdAmounts` in `money.ts` first);
   **right-click (long-press on a phone) a row → Duplicate** opens the new-account form filled from that account
   (including its password, fetched like a normal reveal, so it appears in the audit log).

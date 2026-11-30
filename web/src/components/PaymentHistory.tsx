@@ -14,6 +14,7 @@ import { fmtMoney, amountVariants, toUSD } from "../money";
 import { CircleButton } from "./CircleButton";
 import { IconButton } from "./IconButton";
 import { PaymentForm } from "./PaymentForm";
+import { paymentTypeLabel } from "../paymentType";
 import { ImportHistoryModal } from "./ImportHistoryModal";
 import { Button } from "./Button";
 import type { PaymentRow } from "../paymentsImport";
@@ -23,7 +24,7 @@ import { Pagination, usePagination } from "./Pagination";
 // (auto-logged on renewal + manual entries) with a total, plus add/edit/delete.
 export function PaymentHistory({ accountId, reloadKey = 0 }: { accountId: string; reloadKey?: number }) {
   const { t } = useTranslation();
-  const { currencies, accounts } = useLayout();
+  const { currencies, accounts, refresh: refreshAccounts } = useLayout();
   const accountCurrency = accounts.find((a) => a.id === accountId)?.currency || "USD";
   const [importing, setImporting] = useState(false);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -34,6 +35,9 @@ export function PaymentHistory({ accountId, reloadKey = 0 }: { accountId: string
   const refresh = useCallback(() => {
     listAccountPayments(accountId).then(setPayments).catch(() => {});
   }, [accountId]);
+  // After any change to the payments, also reload the shared account list: variable-billing
+  // averages are worked out from the payments on the server.
+  const changed = () => { refresh(); refreshAccounts(); };
 
   // reloadKey lets the parent force a refetch (e.g. after "Mark as paid" auto-logs
   // a payment) even though accountId hasn't changed.
@@ -42,7 +46,7 @@ export function PaymentHistory({ accountId, reloadKey = 0 }: { accountId: string
   async function runImport(rows: PaymentRow[]) {
     const res = await importPayments(accountId, rows);
     setImporting(false);
-    refresh();
+    changed();
     toast(res.skipped > 0
       ? t("payments.imported", { count: res.added }) + " " + t("payments.importedSkipped", { count: res.skipped })
       : t("payments.imported", { count: res.added }));
@@ -58,7 +62,7 @@ export function PaymentHistory({ accountId, reloadKey = 0 }: { accountId: string
     if (!ok) return;
     try {
       await deletePayment(p.id);
-      refresh();
+      changed();
     } catch (err) {
       errorAlert((err as Error).message);
     }
@@ -85,6 +89,7 @@ export function PaymentHistory({ accountId, reloadKey = 0 }: { accountId: string
               <tr>
                 <th>{t("payments.paidOn")}</th>
                 <th>{t("payments.amount")}</th>
+                <th>{t("payments.type")}</th>
                 <th>{t("payments.invoice")}</th>
                 <th></th>
               </tr>
@@ -94,6 +99,7 @@ export function PaymentHistory({ accountId, reloadKey = 0 }: { accountId: string
                 <tr key={p.id}>
                   <td className="nowrap"><span dir="ltr">{p.paid_on.slice(0, 10)}</span></td>
                   <td className="nowrap"><span dir="ltr">{fmtMoney(p.currency, p.amount)}</span></td>
+                  <td className="nowrap">{paymentTypeLabel(t, p.type) || "—"}</td>
                   <td className="wrap-cell">
                     {p.attachment_id && p.attachment_name ? (
                       <button
@@ -116,7 +122,7 @@ export function PaymentHistory({ accountId, reloadKey = 0 }: { accountId: string
             <tfoot>
               <tr className="total-row">
                 <td>{t("payments.total")}</td>
-                <td colSpan={3}><strong dir="ltr">{amountVariants(totalUSD, currencies)}</strong></td>
+                <td colSpan={4}><strong dir="ltr">{amountVariants(totalUSD, currencies)}</strong></td>
               </tr>
             </tfoot>
           </table>
@@ -147,7 +153,7 @@ export function PaymentHistory({ accountId, reloadKey = 0 }: { accountId: string
         <PaymentForm
           accountId={accountId}
           existing={null}
-          onSaved={() => { setAdding(false); refresh(); }}
+          onSaved={() => { setAdding(false); changed(); }}
           onCancel={() => setAdding(false)}
         />
       )}
@@ -155,7 +161,7 @@ export function PaymentHistory({ accountId, reloadKey = 0 }: { accountId: string
         <PaymentForm
           accountId={accountId}
           existing={editing}
-          onSaved={() => { setEditing(null); refresh(); }}
+          onSaved={() => { setEditing(null); changed(); }}
           onCancel={() => setEditing(null)}
         />
       )}

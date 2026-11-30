@@ -27,11 +27,17 @@ export function amountVariants(usd: number, currencies: Currency[]): string {
 // An account's amount is in its own currency (`currency`, USD when unset). Anything that
 // ADDS amounts up or draws them on a chart needs USD figures first: pass the accounts
 // through this and every amount becomes USD (currency "USD"), converted with the saved
-// rates. Accounts without an amount are returned untouched.
-export function withUsdAmounts<T extends { amount?: number | null; currency?: string }>(accounts: T[], currencies: Currency[]): T[] {
-  return accounts.map((a) =>
-    a.amount == null ? a : { ...a, amount: toUSD(a.amount, a.currency || "USD", currencies), currency: "USD" },
-  );
+// rates. An account with no amount but a variable-billing average uses that, flagged
+// `amount_estimated` so the UI can show a "~". Accounts with neither are returned untouched.
+export function withUsdAmounts<T extends { amount?: number | null; currency?: string; variable_amount?: number; amount_estimated?: boolean }>(accounts: T[], currencies: Currency[]): T[] {
+  return accounts.map((a) => {
+    const code = a.currency || "USD";
+    if (a.amount != null && a.amount > 0) return { ...a, amount: toUSD(a.amount, code, currencies), currency: "USD" };
+    if (a.variable_amount != null && a.variable_amount > 0) {
+      return { ...a, amount: toUSD(a.variable_amount, code, currencies), currency: "USD", amount_estimated: true };
+    }
+    return a.amount == null ? a : { ...a, amount: toUSD(a.amount, code, currencies), currency: "USD" };
+  });
 }
 
 // An amount split for display: `main` is the amount in its own currency; `others` is its

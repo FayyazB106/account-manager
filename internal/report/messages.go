@@ -98,7 +98,16 @@ func upcomingMessage(to Recipient, month time.Time, items []UpcomingItem, conv *
 	w.blank()
 	for _, it := range items {
 		w.line(fmt.Sprintf("  - %s: %s - %s", ltr(l, it.Date.Format("2006-01-02")), who(l, it.Service, it.Login),
-			ltr(l, fmtAmount(it.Currency, it.Amount))))
+			ltr(l, estMark(it.Estimated)+fmtAmount(it.Currency, it.Amount))))
+	}
+	for _, it := range items {
+		if it.Estimated {
+			w.blank()
+			w.line(pick(l,
+				"Amounts marked ~ are averages for accounts with no fixed amount, worked out from their payment history (Finance → Variable Billing).",
+				"المبالغ المسبوقة بـ ~ هي متوسطات لحسابات بلا مبلغ ثابت، محسوبة من سجل دفعاتها (المالية ← الفوترة المتغيرة)."))
+			break
+		}
 	}
 	w.blank()
 	w.line(pick(l,
@@ -226,4 +235,12 @@ func fmtAmount(code string, amount float64) string {
 		return fmt.Sprintf("$%.2f", amount)
 	}
 	return fmt.Sprintf("%s %.2f", code, amount)
+}
+
+// estMark is the "~" shown in front of an average that was not typed in on the account.
+func estMark(estimated bool) string {
+	if estimated {
+		return "~"
+	}
+	return ""
 }

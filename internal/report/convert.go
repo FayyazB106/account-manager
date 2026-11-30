@@ -44,6 +44,18 @@ func (c *Converter) ToUSD(amount float64, code string) float64 {
 	return amount
 }
 
+// FromUSD converts a USD amount into `code`. With no usable rate it is returned unchanged,
+// like ToUSD, so an amount is never silently dropped.
+func (c *Converter) FromUSD(usd float64, code string) float64 {
+	if code == "USD" || code == "" {
+		return usd
+	}
+	if r := c.rate[code]; r > 0 {
+		return usd * r
+	}
+	return usd
+}
+
 // AmountIn converts amount (in code) into the target currency, rounded to 2dp.
 func (c *Converter) AmountIn(amount float64, code string, target store.Currency) float64 {
 	usd := c.ToUSD(amount, code)

@@ -83,3 +83,58 @@ func TestImportPayments(t *testing.T) {
 		t.Errorf("an unknown account should be a 404, got %d", rec.Code)
 	}
 }
+
+func TestNormalizePaymentType(t *testing.T) {
+	for in, want := range map[string]string{"Subscription": "subscription", " top up ": "top_up", "TOP-UP": "top_up", "top_up": "top_up", "Other": "other"} {
+		if got, ok := normalizePaymentType(in); !ok || got == nil || *got != want {
+			t.Errorf("normalizePaymentType(%q) = %v, %v; want %q", in, got, ok, want)
+		}
+	}
+	if got, ok := normalizePaymentType("  "); !ok || got != nil {
+		t.Errorf("blank means not set: %v %v", got, ok)
+	}
+	for _, bad := range []string{"refund", "sub", "topup"} {
+		if _, ok := normalizePaymentType(bad); ok {
+			t.Errorf("%q should be rejected", bad)
+		}
+	}
+}
+
+// A payment's type is stored and returned, including when imported; a bad type is refused.
+func TestPaymentTypeIsStoredAndImported(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	s := &Server{Accounts: store.NewAccountStore(d), Payments: store.NewPaymentStore(d)}
+	ctx := context.Background()
+	id, _ := s.Accounts.Create(ctx, &store.Account{Service: "Zoom", PasswordWrappedDEK: []byte{1}, PasswordCiphertext: []byte{1}})
+
+	rec, req := importReq(id, `{"payments":[
+		{"paid_on":"2025-01-01","amount":5,"type":"Top up"},
+		{"paid_on":"2025-02-01","amount":6,"type":"subscription"},
+		{"paid_on":"2025-03-01","amount":7}]}`)
+	s.importPayments(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("import: %d %s", rec.Code, rec.Body.String())
+	}
+	list, _ := s.Payments.ListByAccount(ctx, id)
+	got := map[string]string{}
+	for _, p := range list {
+		k := ""
+		if p.Type != nil {
+			k = *p.Type
+		}
+		got[p.PaidOn.Format("2006-01-02")] = k
+	}
+	if got["2025-01-01"] != "top_up" || got["2025-02-01"] != "subscription" || got["2025-03-01"] != "" {
+		t.Errorf("types after import: %v", got)
+	}
+
+	rec, req = importReq(id, `{"payments":[{"paid_on":"2025-04-01","amount":5,"type":"refund"}]}`)
+	s.importPayments(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("an unknown type should be refused, got %d", rec.Code)
+	}
+}

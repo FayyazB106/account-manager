@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/FayyazB106/account-manager/internal/crypto"
+	"github.com/FayyazB106/account-manager/internal/report"
 	"github.com/FayyazB106/account-manager/internal/store"
 )
 
@@ -350,6 +351,46 @@ func (s *Server) setAccountStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": body.Status})
 }
 
+// setVariableRange handles PUT /accounts/{id}/variable-range: this account's own averaging
+// period for variable billing. A null count/unit clears it (the global setting applies again).
+func (s *Server) setVariableRange(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+
+	var body struct {
+		Count *int    `json:"count"`
+		Unit  *string `json:"unit"`
+	}
+	if err := decodeJSON(w, r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if (body.Count == nil) != (body.Unit == nil) {
+		writeError(w, http.StatusBadRequest, "variable range needs both a count and a unit, or neither")
+		return
+	}
+	if body.Count != nil {
+		if *body.Count < 1 || *body.Count > 120 {
+			writeError(w, http.StatusBadRequest, "variable billing period must be a number between 1 and 120")
+			return
+		}
+		if u := *body.Unit; u != "cycles" && u != "months" && u != "years" {
+			writeError(w, http.StatusBadRequest, "variable billing unit must be cycles, months or years")
+			return
+		}
+	}
+
+	if err := s.Accounts.SetVariableRange(r.Context(), id, body.Count, body.Unit); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "account not found")
+			return
+		}
+		logErr("setVariableRange", err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"count": body.Count, "unit": body.Unit})
+}
+
 // deleteAccount handles DELETE /accounts/{id}. Only inactive accounts may be
 // deleted; active ones must be deactivated first.
 func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request) {
@@ -396,6 +437,15 @@ func (s *Server) listAccounts(w http.ResponseWriter, r *http.Request) {
 	}
 	if items == nil {
 		items = []store.AccountListItem{} // return [] not null
+	}
+	// Variable billing: accounts with a cycle but no amount get their average cost per cycle.
+	// If anything needed can't be read, the list is still returned (just without averages).
+	if payments, perr := s.Payments.ListAll(r.Context()); perr != nil {
+		logErr("listAccounts: payments for variable billing", perr)
+	} else if currencies, cerr := s.Currencies.List(r.Context()); cerr != nil {
+		logErr("listAccounts: currencies for variable billing", cerr)
+	} else {
+		report.ApplyVariableBilling(items, payments, report.NewConverter(currencies), report.DefaultVariableConfig, time.Now())
 	}
 	writeJSON(w, http.StatusOK, items)
 }

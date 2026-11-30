@@ -16,6 +16,7 @@ type paymentInput struct {
 	Amount       *float64 `json:"amount"`
 	Currency     string   `json:"currency"`
 	Note         string   `json:"note"`
+	Type         string   `json:"type"`          // optional: "subscription", "top_up" or "other"
 	AttachmentID string   `json:"attachment_id"` // optional; must belong to the same account
 }
 
@@ -39,6 +40,11 @@ func (in *paymentInput) toPayment(accountID string) (*store.Payment, string) {
 	if p.Currency == "" {
 		p.Currency = "USD"
 	}
+	kind, ok := normalizePaymentType(in.Type)
+	if !ok {
+		return nil, "type must be subscription, top_up or other"
+	}
+	p.Type = kind
 	if n := strings.TrimSpace(in.Note); n != "" {
 		p.Note = &n
 	}
@@ -243,4 +249,19 @@ func (s *Server) importPayments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]int{"added": added, "skipped": skipped})
+}
+
+// normalizePaymentType turns what was typed (or imported) into the stored value: "" is "not set"
+// (nil); "subscription", "top_up" and "other" are accepted in any case, and "top up" / "top-up"
+// are read as "top_up". ok is false for anything else.
+func normalizePaymentType(raw string) (*string, bool) {
+	v := strings.ToLower(strings.TrimSpace(raw))
+	v = strings.NewReplacer(" ", "_", "-", "_").Replace(v)
+	switch v {
+	case "":
+		return nil, true
+	case "subscription", "top_up", "other":
+		return &v, true
+	}
+	return nil, false
 }

@@ -111,6 +111,17 @@ export interface AccountListItem {
   billing_period_months: number;
   amount?: number;
   currency?: string; // currency of `amount` (USD when unset)
+  // Variable billing: a recurring account with no amount gets, from the server, its average cost per
+  // billing cycle worked out from its payment history (in `currency`), how many subscription payments
+  // and billing cycles that came from, and whether they fell inside the chosen period (false = the
+  // latest payment stands in). Never stored.
+  variable_amount?: number;
+  variable_payments?: number;
+  variable_cycles?: number;
+  variable_recent?: boolean;
+  variable_count?: number; // this account's own averaging period (unset = the Configuration default)
+  variable_unit?: string; // "cycles" | "months" | "years"
+  amount_estimated?: boolean; // set client-side by withUsdAmounts when `amount` is that average
   next_payment_date?: string;
   password_changed_at: string;
   rotate_every_days?: number;
@@ -256,6 +267,14 @@ export function updateAccount(id: string, a: NewAccount) {
 export function extendAccount(id: string) {
   return request<{ next_payment_date: string }>(`/accounts/${id}/extend`, { method: "POST" });
 }
+// Set this account's own variable-billing averaging period; null clears it (use the default).
+export function setVariableRange(id: string, range: { count: number; unit: string } | null) {
+  return request<{ count: number | null; unit: string | null }>(`/accounts/${id}/variable-range`, {
+    method: "PUT",
+    body: JSON.stringify(range ? { count: range.count, unit: range.unit } : { count: null, unit: null }),
+  });
+}
+
 export function setAccountStatus(id: string, status: "active" | "inactive") {
   return request<{ status: string }>(`/accounts/${id}/status`, {
     method: "PATCH",
@@ -334,6 +353,7 @@ export interface Payment {
   source: "manual" | "auto";
   created_at: string;
   attachment_name?: string; // linked invoice filename, if any
+  type?: string; // "subscription" | "top_up" | "other" (unset = not recorded)
 }
 
 // PaymentListItem is a payment plus the joined account fields the global ledger
@@ -354,6 +374,7 @@ export interface PaymentInput {
   currency: string;
   note?: string;
   attachment_id?: string;
+  type?: string;
 }
 
 export function listAccountPayments(accountId: string) {
@@ -363,7 +384,7 @@ export function addPayment(accountId: string, p: PaymentInput) {
   return request<{ id: string }>(`/accounts/${accountId}/payments`, { method: "POST", body: JSON.stringify(p) });
 }
 // Bulk-adds payments to an account's history (rows the account already has are skipped).
-export function importPayments(accountId: string, payments: { paid_on: string; amount: number; currency?: string; note?: string }[]) {
+export function importPayments(accountId: string, payments: { paid_on: string; amount: number; currency?: string; note?: string; type?: string }[]) {
   return request<{ added: number; skipped: number }>(`/accounts/${accountId}/payments/import`, {
     method: "POST",
     body: JSON.stringify({ payments }),

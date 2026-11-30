@@ -71,6 +71,8 @@ func TestPaymentsWorkbookLayout(t *testing.T) {
 	note, inv, cat := "renewal", "invoice.pdf", "Design"
 	p1 := pay("2026-10-05", 10, "USD")
 	p1.Note, p1.AttachmentName, p1.CategoryName = &note, &inv, &cat
+	sub := "subscription"
+	p1.Type = &sub
 	p1.Seats = []string{"Ahmed", " ", "Mark"}
 	p2 := pay("2026-10-02", 37.5, "SAR")
 
@@ -86,11 +88,11 @@ func TestPaymentsWorkbookLayout(t *testing.T) {
 	if len(rows) != 4 { // header + 2 payments + total
 		t.Fatalf("rows = %d, want 4: %v", len(rows), rows)
 	}
-	wantHeader := "Date|Service|Category|Users|Amount (USD)|Amount (SAR)|Paid in|Note|Invoice"
+	wantHeader := "Date|Service|Category|Users|Amount (USD)|Amount (SAR)|Paid in|Type|Note|Invoice"
 	if got := strings.Join(rows[0], "|"); got != wantHeader {
 		t.Fatalf("header = %s\nwant     %s", got, wantHeader)
 	}
-	if got := strings.Join(rows[1], "|"); got != "2026-10-05|Adobe|Design|Ahmed, Mark|10|37.5|USD|renewal|invoice.pdf" {
+	if got := strings.Join(rows[1], "|"); got != "2026-10-05|Adobe|Design|Ahmed, Mark|10|37.5|USD|Subscription|renewal|invoice.pdf" {
 		t.Errorf("row1 = %s", got)
 	}
 	// 37.5 SAR = 10 USD; the SAR payment is shown in both currency columns.
@@ -1217,7 +1219,7 @@ func TestArabicWorkbook(t *testing.T) {
 		t.Fatalf("sheets = %v, want [المدفوعات]", got)
 	}
 	rows, _ := f.GetRows("المدفوعات")
-	wantHeader := "التاريخ|الخدمة|الفئة|المستخدمون|المبلغ (USD)|المبلغ (SAR)|تم الدفع بـ|ملاحظة|الفاتورة"
+	wantHeader := "التاريخ|الخدمة|الفئة|المستخدمون|المبلغ (USD)|المبلغ (SAR)|تم الدفع بـ|النوع|ملاحظة|الفاتورة"
 	if got := strings.Join(rows[0], "|"); got != wantHeader {
 		t.Errorf("header = %s\nwant     %s", got, wantHeader)
 	}

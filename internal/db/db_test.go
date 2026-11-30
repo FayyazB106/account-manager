@@ -79,6 +79,7 @@ func TestUpgradeFromV8AddsReportColumns(t *testing.T) {
 		`ALTER TABLE admin DROP COLUMN payment_reminder_days`,
 		`ALTER TABLE admin DROP COLUMN rotation_reminder_days`,
 		`ALTER TABLE account DROP COLUMN currency`,
+		`ALTER TABLE account DROP COLUMN variable_count`, `ALTER TABLE account DROP COLUMN variable_unit`, `ALTER TABLE payment DROP COLUMN kind`,
 		`PRAGMA user_version = 8`,
 	} {
 		if _, err := d.Exec(stmt); err != nil {
@@ -129,6 +130,7 @@ func TestUpgradeFromV9AddsReminderColumns(t *testing.T) {
 		`ALTER TABLE admin DROP COLUMN payment_reminder_days`,
 		`ALTER TABLE admin DROP COLUMN rotation_reminder_days`,
 		`ALTER TABLE account DROP COLUMN currency`,
+		`ALTER TABLE account DROP COLUMN variable_count`, `ALTER TABLE account DROP COLUMN variable_unit`, `ALTER TABLE payment DROP COLUMN kind`,
 		`PRAGMA user_version = 9`,
 	} {
 		if _, err := d.Exec(stmt); err != nil {
@@ -181,6 +183,7 @@ func TestUpgradeFromV10AddsRotationColumns(t *testing.T) {
 		`ALTER TABLE admin DROP COLUMN payment_reminder_days`,
 		`ALTER TABLE admin DROP COLUMN rotation_reminder_days`,
 		`ALTER TABLE account DROP COLUMN currency`,
+		`ALTER TABLE account DROP COLUMN variable_count`, `ALTER TABLE account DROP COLUMN variable_unit`, `ALTER TABLE payment DROP COLUMN kind`,
 		`PRAGMA user_version = 10`,
 	} {
 		if _, err := d.Exec(stmt); err != nil {
@@ -231,6 +234,7 @@ func TestUpgradeFromV11AddsUpcomingColumns(t *testing.T) {
 		`ALTER TABLE admin DROP COLUMN payment_reminder_days`,
 		`ALTER TABLE admin DROP COLUMN rotation_reminder_days`,
 		`ALTER TABLE account DROP COLUMN currency`,
+		`ALTER TABLE account DROP COLUMN variable_count`, `ALTER TABLE account DROP COLUMN variable_unit`, `ALTER TABLE payment DROP COLUMN kind`,
 		`PRAGMA user_version = 11`,
 	} {
 		if _, err := d.Exec(stmt); err != nil {
@@ -273,7 +277,7 @@ func TestUpgradeFromV12AddsLanguageColumn(t *testing.T) {
 		VALUES ('a@example.com','A','h',x'01',x'02',1,'2026-11')`); err != nil {
 		t.Fatal(err)
 	}
-	for _, stmt := range []string{`ALTER TABLE admin DROP COLUMN language`, `ALTER TABLE admin DROP COLUMN breach_alerts`, `ALTER TABLE admin DROP COLUMN payment_reminder_days`, `ALTER TABLE admin DROP COLUMN rotation_reminder_days`, `ALTER TABLE account DROP COLUMN currency`, `PRAGMA user_version = 12`} {
+	for _, stmt := range []string{`ALTER TABLE admin DROP COLUMN language`, `ALTER TABLE admin DROP COLUMN breach_alerts`, `ALTER TABLE admin DROP COLUMN payment_reminder_days`, `ALTER TABLE admin DROP COLUMN rotation_reminder_days`, `ALTER TABLE account DROP COLUMN currency`, `ALTER TABLE account DROP COLUMN variable_count`, `ALTER TABLE account DROP COLUMN variable_unit`, `ALTER TABLE payment DROP COLUMN kind`, `PRAGMA user_version = 12`} {
 		if _, err := d.Exec(stmt); err != nil {
 			t.Fatalf("%s: %v", stmt, err)
 		}
@@ -312,7 +316,7 @@ func TestUpgradeFromV13AddsBreachAlertsColumn(t *testing.T) {
 	if _, err := d.Exec(`INSERT INTO admin (email, name, auth_hash, kek_salt, wrapped_vault_key) VALUES ('a@example.com','A','h',x'00',x'00')`); err != nil {
 		t.Fatal(err)
 	}
-	for _, stmt := range []string{`ALTER TABLE admin DROP COLUMN breach_alerts`, `ALTER TABLE admin DROP COLUMN payment_reminder_days`, `ALTER TABLE admin DROP COLUMN rotation_reminder_days`, `ALTER TABLE account DROP COLUMN currency`, `PRAGMA user_version = 13`} {
+	for _, stmt := range []string{`ALTER TABLE admin DROP COLUMN breach_alerts`, `ALTER TABLE admin DROP COLUMN payment_reminder_days`, `ALTER TABLE admin DROP COLUMN rotation_reminder_days`, `ALTER TABLE account DROP COLUMN currency`, `ALTER TABLE account DROP COLUMN variable_count`, `ALTER TABLE account DROP COLUMN variable_unit`, `ALTER TABLE payment DROP COLUMN kind`, `PRAGMA user_version = 13`} {
 		if _, err := d.Exec(stmt); err != nil {
 			t.Fatal(err)
 		}
@@ -344,7 +348,7 @@ func TestUpgradeFromV15AddsReminderDaysColumns(t *testing.T) {
 	if _, err := d.Exec(`INSERT INTO admin (email, name, auth_hash, kek_salt, wrapped_vault_key) VALUES ('a@example.com','A','h',x'00',x'00')`); err != nil {
 		t.Fatal(err)
 	}
-	for _, stmt := range []string{`ALTER TABLE admin DROP COLUMN payment_reminder_days`, `ALTER TABLE admin DROP COLUMN rotation_reminder_days`, `ALTER TABLE account DROP COLUMN currency`, `PRAGMA user_version = 15`} {
+	for _, stmt := range []string{`ALTER TABLE admin DROP COLUMN payment_reminder_days`, `ALTER TABLE admin DROP COLUMN rotation_reminder_days`, `ALTER TABLE account DROP COLUMN currency`, `ALTER TABLE account DROP COLUMN variable_count`, `ALTER TABLE account DROP COLUMN variable_unit`, `ALTER TABLE payment DROP COLUMN kind`, `PRAGMA user_version = 15`} {
 		if _, err := d.Exec(stmt); err != nil {
 			t.Fatal(err)
 		}
@@ -376,7 +380,7 @@ func TestUpgradeFromV16AddsAccountCurrency(t *testing.T) {
 	if _, err := d.Exec(`INSERT INTO account (service, amount, password_wrapped_dek, password_ciphertext) VALUES ('Zoom', 12.5, x'01', x'01')`); err != nil {
 		t.Fatal(err)
 	}
-	for _, stmt := range []string{`ALTER TABLE account DROP COLUMN currency`, `PRAGMA user_version = 16`} {
+	for _, stmt := range []string{`ALTER TABLE account DROP COLUMN currency`, `ALTER TABLE account DROP COLUMN variable_count`, `ALTER TABLE account DROP COLUMN variable_unit`, `ALTER TABLE payment DROP COLUMN kind`, `PRAGMA user_version = 16`} {
 		if _, err := d.Exec(stmt); err != nil {
 			t.Fatal(err)
 		}
@@ -394,5 +398,80 @@ func TestUpgradeFromV16AddsAccountCurrency(t *testing.T) {
 	}
 	if cur != "USD" {
 		t.Errorf("existing accounts should be USD, got %q", cur)
+	}
+}
+
+// An install already on v17 upgrades in place; existing payments simply have no type set.
+func TestUpgradeFromV17AddsPaymentKind(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v17.db")
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`INSERT INTO account (id, service, password_wrapped_dek, password_ciphertext) VALUES ('a', 'Zoom', x'01', x'01')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`INSERT INTO payment (account_id, paid_on, amount) VALUES ('a', '2026-01-01', 5)`); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{`ALTER TABLE account DROP COLUMN variable_count`, `ALTER TABLE account DROP COLUMN variable_unit`, `ALTER TABLE payment DROP COLUMN kind`, `PRAGMA user_version = 17`} {
+		if _, err := d.Exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d.Close()
+
+	d, err = Open(path)
+	if err != nil {
+		t.Fatalf("upgrade from v17 failed: %v", err)
+	}
+	defer d.Close()
+	var kind *string
+	if err := d.QueryRow(`SELECT kind FROM payment`).Scan(&kind); err != nil {
+		t.Fatal(err)
+	}
+	if kind != nil {
+		t.Errorf("existing payments should have no type, got %q", *kind)
+	}
+	if _, err := d.Exec(`UPDATE payment SET kind = 'bogus'`); err == nil {
+		t.Error("an unknown type must be rejected by the database")
+	}
+}
+
+// An install already on v18 upgrades in place; existing accounts use the global averaging setting.
+func TestUpgradeFromV18AddsVariableRange(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v18.db")
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`INSERT INTO account (id, service, password_wrapped_dek, password_ciphertext) VALUES ('a', 'Zoom', x'01', x'01')`); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{`ALTER TABLE account DROP COLUMN variable_count`, `ALTER TABLE account DROP COLUMN variable_unit`, `PRAGMA user_version = 18`} {
+		if _, err := d.Exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d.Close()
+
+	d, err = Open(path)
+	if err != nil {
+		t.Fatalf("upgrade from v18 failed: %v", err)
+	}
+	defer d.Close()
+	var count *int
+	var unit *string
+	if err := d.QueryRow(`SELECT variable_count, variable_unit FROM account`).Scan(&count, &unit); err != nil {
+		t.Fatal(err)
+	}
+	if count != nil || unit != nil {
+		t.Errorf("existing accounts should have no own range, got %v %v", count, unit)
+	}
+	if _, err := d.Exec(`UPDATE account SET variable_count = 0`); err == nil {
+		t.Error("a range of 0 must be rejected by the database")
+	}
+	if _, err := d.Exec(`UPDATE account SET variable_unit = 'weeks'`); err == nil {
+		t.Error("an unknown unit must be rejected by the database")
 	}
 }

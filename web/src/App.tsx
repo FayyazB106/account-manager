@@ -22,6 +22,7 @@ import { FinanceLayout } from "./pages/FinanceLayout";
 import { FinanceAccounts } from "./pages/FinanceAccounts";
 import { FinanceCalendar } from "./pages/FinanceCalendar";
 import { FinanceGraph } from "./pages/FinanceGraph";
+import { FinanceVariable } from "./pages/FinanceVariable";
 import { FinancePayments } from "./pages/FinancePayments";
 import { SettingsLayout } from "./pages/SettingsLayout";
 import { CategoriesSettings } from "./pages/CategoriesSettings";
@@ -95,6 +96,7 @@ export default function App() {
           <Route path="payments" element={<FinancePayments />} />
           <Route path="calendar" element={<FinanceCalendar />} />
           <Route path="graph" element={<FinanceGraph />} />
+          <Route path="variable" element={<FinanceVariable />} />
         </Route>
         <Route path="/settings" element={<SettingsLayout />}>
           <Route index element={<Navigate to="admin" replace />} />

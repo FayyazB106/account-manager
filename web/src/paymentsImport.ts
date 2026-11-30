@@ -5,8 +5,9 @@ export interface PaymentRow {
   amount: number;
   currency?: string; // empty = the account's own currency (the server fills it in)
   note?: string;
+  type?: string; // "subscription" | "top_up" | "other"
 }
-export type RowErrorReason = "date" | "amount" | "currency";
+export type RowErrorReason = "date" | "amount" | "currency" | "type";
 export interface RowError { row: number; reason: RowErrorReason }
 
 // A real Excel date is a serial number (days since 1900). Only numbers in a sensible range
@@ -42,7 +43,8 @@ function toAmount(v: unknown): number | null {
 }
 
 // readPaymentsFile reads a spreadsheet (.xlsx, .xls) or CSV of payments from its first sheet:
-// A = date, B = amount, C = currency (optional), D = note (optional). No header row. Rows that
+// A = date, B = amount, C = currency (optional), D = note (optional), E = type: subscription,
+// top up or other (optional). No header row. Rows that
 // can't be read are returned in `errors` (with their row number) and left out of `rows`;
 // completely empty rows are ignored.
 export async function readPaymentsFile(file: File): Promise<{ rows: PaymentRow[]; errors: RowError[] }> {
@@ -65,7 +67,10 @@ export async function readPaymentsFile(file: File): Promise<{ rows: PaymentRow[]
     const cur = String(r[2] ?? "").trim().toUpperCase();
     if (cur !== "" && !/^[A-Z]{3}$/.test(cur)) { errors.push({ row, reason: "currency" }); return; }
     const note = String(r[3] ?? "").trim();
-    rows.push({ paid_on, amount, currency: cur || undefined, note: note || undefined });
+    // Type: "Top up", "top-up" and "top_up" all mean top_up; anything unknown is an error.
+    const typeRaw = String(r[4] ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+    if (typeRaw !== "" && !["subscription", "top_up", "other"].includes(typeRaw)) { errors.push({ row, reason: "type" }); return; }
+    rows.push({ paid_on, amount, currency: cur || undefined, note: note || undefined, type: typeRaw || undefined });
   });
   return { rows, errors };
 }

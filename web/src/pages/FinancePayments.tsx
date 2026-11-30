@@ -5,6 +5,7 @@ import * as XLSX from "xlsx";
 import JSZip from "jszip";
 import { useLayout } from "../components/Layout";
 import { localCategoryName } from "../categoryName";
+import { paymentTypeLabel } from "../paymentType";
 import { Pagination, usePagination } from "../components/Pagination";
 import { billingLabel } from "../account-ui";
 import { fmtMoney, toUSD } from "../money";
@@ -119,7 +120,7 @@ export function FinancePayments() {
     const header = [
       t("payments.paidOn"), t("finance.service"), t("accounts.category"), t("finance.users"),
       ...activeCcys.map((c) => `${t("payments.amount")} (${c.code})`),
-      t("payments.paidIn"), t("payments.note"), t("payments.invoice"),
+      t("payments.paidIn"), t("payments.type"), t("payments.note"), t("payments.invoice"),
     ];
     const data = rows.map((p) => [
       p.paid_on.slice(0, 10),
@@ -128,13 +129,14 @@ export function FinancePayments() {
       seatNames(p).map((s) => s.trim()).filter(Boolean).join(", "),
       ...activeCcys.map((c) => amountIn(p, c.code, c.rate)),
       p.currency,
+      paymentTypeLabel(t, p.type),
       p.note ?? "",
       p.attachment_name ?? "",
     ]);
     const totals = activeCcys.map((c) =>
       money2(rows.reduce((s, p) => s + toUSD(p.amount, p.currency, currencies) * (c.code === "USD" ? 1 : c.rate), 0)),
     );
-    const totalRow = [t("payments.total"), "", "", "", ...totals, "", "", ""];
+    const totalRow = [t("payments.total"), "", "", "", ...totals, "", "", "", ""];
     return [header, ...data, totalRow];
   }
 
@@ -247,6 +249,7 @@ export function FinancePayments() {
               <SortHead k="service" label={t("finance.service")} />
               <th>{t("finance.users")}</th>
               <SortHead k="amount" label={`${t("payments.amount")} (${ccy})`} />
+              <th>{t("payments.type")}</th>
               <th>{t("payments.invoice")}</th>
             </tr>
           </thead>
@@ -265,6 +268,7 @@ export function FinancePayments() {
                   <span dir="ltr">{money(inDisplay(p))}</span>
                   {p.currency !== ccy && <span className="muted" dir="ltr" style={{ fontSize: 11, display: "block" }}>{fmtMoney(p.currency, p.amount)}</span>}
                 </td>
+                <td className="nowrap">{paymentTypeLabel(t, p.type) || "—"}</td>
                 <td className="wrap-cell">
                   {p.attachment_id && p.attachment_name ? (
                     <button
@@ -278,13 +282,13 @@ export function FinancePayments() {
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={5} className="muted">{hasFilter ? t("accounts.noMatches") : t("payments.none")}</td></tr>
+              <tr><td colSpan={6} className="muted">{hasFilter ? t("accounts.noMatches") : t("payments.none")}</td></tr>
             )}
           </tbody>
           <tfoot>
             <tr className="total-row">
               <td colSpan={3}>{t("payments.total")}</td>
-              <td colSpan={2}><strong dir="ltr" style={{ display: "inline-block" }}>{money(total)}</strong></td>
+              <td colSpan={3}><strong dir="ltr" style={{ display: "inline-block" }}>{money(total)}</strong></td>
             </tr>
           </tfoot>
         </table>

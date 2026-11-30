@@ -17,6 +17,7 @@ import { Field } from "./Field";
 import { Button } from "./Button";
 import { CircleButton } from "./CircleButton";
 import { celebratePayment, preloadCelebration } from "../celebrate";
+import { PAYMENT_TYPES, paymentTypeLabel } from "../paymentType";
 
 // PaymentForm is the add/edit modal for a single ledger payment. On save it calls
 // onSaved(); the parent reloads the list.
@@ -51,6 +52,8 @@ export function PaymentForm({
   );
   const [currency, setCurrency] = useState(existing?.currency ?? defaults?.currency ?? "USD");
   const [note, setNote] = useState(existing?.note ?? "");
+  // What the payment was for (optional). Mark as paid is a subscription payment by default.
+  const [kind, setKind] = useState(existing?.type ?? (markPaid ? "subscription" : ""));
   const [attachmentId, setAttachmentId] = useState(existing?.attachment_id ?? "");
   const [attachments, setAttachments] = useState<AttachmentMeta[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -93,6 +96,7 @@ export function PaymentForm({
     }
     const payload: PaymentInput = { paid_on: paidOn, amount: amt, currency };
     if (note.trim()) payload.note = note.trim();
+    if (kind) payload.type = kind;
     if (attachmentId) payload.attachment_id = attachmentId;
     try {
       if (editing) {
@@ -137,6 +141,14 @@ export function PaymentForm({
                 required
               />
             </div>
+          </Field>
+          <Field label={t("payments.typeOptional")} full>
+            <select value={kind} onChange={(e) => setKind(e.target.value)}>
+              <option value="">{t("payments.typeNone")}</option>
+              {PAYMENT_TYPES.map((k) => (
+                <option key={k} value={k}>{paymentTypeLabel(t, k)}</option>
+              ))}
+            </select>
           </Field>
           <Field group label={t("payments.invoice")} full>
             <div className="invoice-row">

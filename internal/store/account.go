@@ -32,26 +32,38 @@ type Account struct {
 
 // AccountListItem is the safe, secret-free view returned by list endpoints.
 type AccountListItem struct {
-	ID                  string     `json:"id"`
-	CategoryID          *string    `json:"category_id,omitempty"`
-	CategoryName        *string    `json:"category_name,omitempty"`
-	CategoryIcon        *string    `json:"category_icon,omitempty"`
-	Service             string     `json:"service"`
-	Website             *string    `json:"website,omitempty"`
-	Login               *string    `json:"login,omitempty"`
-	BillingPeriodMonths int        `json:"billing_period_months"`
-	Amount              *float64   `json:"amount,omitempty"`
-	Currency            string     `json:"currency"`
-	NextPaymentDate     *time.Time `json:"next_payment_date,omitempty"`
-	PasswordChangedAt   time.Time  `json:"password_changed_at"`
-	RotateEveryDays     *int       `json:"rotate_every_days,omitempty"`
-	Status              string     `json:"status"`
-	Notes               *string    `json:"notes,omitempty"`
-	HasTOTP             bool       `json:"has_totp"`               // a 2FA secret is stored for this account
-	BreachCount         *int       `json:"breach_count,omitempty"` // HIBP hits (nil = never checked)
-	BreachCheckedAt     *time.Time `json:"breach_checked_at,omitempty"`
-	Seats               []string   `json:"seats"`
-	SeatsAr             []*string  `json:"seats_ar,omitempty"` // Arabic seat names, aligned by position
+	ID                  string   `json:"id"`
+	CategoryID          *string  `json:"category_id,omitempty"`
+	CategoryName        *string  `json:"category_name,omitempty"`
+	CategoryIcon        *string  `json:"category_icon,omitempty"`
+	Service             string   `json:"service"`
+	Website             *string  `json:"website,omitempty"`
+	Login               *string  `json:"login,omitempty"`
+	BillingPeriodMonths int      `json:"billing_period_months"`
+	Amount              *float64 `json:"amount,omitempty"`
+	Currency            string   `json:"currency"`
+	// Variable billing (filled in by the API, never stored): for a recurring account with no
+	// amount of its own, the average cost of one billing cycle worked out from its payment
+	// history, in Currency. VariablePayments is how many subscription payments went into it and
+	// VariableCycles how many billing cycles it was spread over. VariableRecent is false when
+	// nothing was paid inside the chosen period, so the latest payment stands in.
+	VariableAmount   *float64 `json:"variable_amount,omitempty"`
+	VariablePayments int      `json:"variable_payments,omitempty"`
+	VariableCycles   int      `json:"variable_cycles,omitempty"`
+	VariableRecent   bool     `json:"variable_recent,omitempty"`
+	// This account's own averaging period ("last N cycles/months/years"). Nil = the global setting.
+	VariableCount     *int       `json:"variable_count,omitempty"`
+	VariableUnit      *string    `json:"variable_unit,omitempty"`
+	NextPaymentDate   *time.Time `json:"next_payment_date,omitempty"`
+	PasswordChangedAt time.Time  `json:"password_changed_at"`
+	RotateEveryDays   *int       `json:"rotate_every_days,omitempty"`
+	Status            string     `json:"status"`
+	Notes             *string    `json:"notes,omitempty"`
+	HasTOTP           bool       `json:"has_totp"`               // a 2FA secret is stored for this account
+	BreachCount       *int       `json:"breach_count,omitempty"` // HIBP hits (nil = never checked)
+	BreachCheckedAt   *time.Time `json:"breach_checked_at,omitempty"`
+	Seats             []string   `json:"seats"`
+	SeatsAr           []*string  `json:"seats_ar,omitempty"` // Arabic seat names, aligned by position
 }
 
 type AccountStore struct {
@@ -85,7 +97,7 @@ func (s *AccountStore) Create(ctx context.Context, a *Account) (string, error) {
 func (s *AccountStore) List(ctx context.Context) ([]AccountListItem, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT a.id, a.category_id, c.name, c.icon, a.service, a.website, a.login,
-		        a.billing_period_months, a.amount, a.currency, a.next_payment_date,
+		        a.billing_period_months, a.amount, a.currency, a.variable_count, a.variable_unit, a.next_payment_date,
 		        a.password_changed_at, a.rotate_every_days, a.status, a.notes,
 		        (a.totp_secret IS NOT NULL) AS has_totp, a.breach_count, a.breach_checked_at,
 		        (SELECT json_group_array(user_name)
@@ -106,7 +118,7 @@ func (s *AccountStore) List(ctx context.Context) ([]AccountListItem, error) {
 		var seatsJSON, seatsArJSON string
 		if err := rows.Scan(&it.ID, &it.CategoryID, &it.CategoryName, &it.CategoryIcon,
 			&it.Service, &it.Website, &it.Login,
-			&it.BillingPeriodMonths, &it.Amount, &it.Currency, &it.NextPaymentDate,
+			&it.BillingPeriodMonths, &it.Amount, &it.Currency, &it.VariableCount, &it.VariableUnit, &it.NextPaymentDate,
 			&it.PasswordChangedAt, &it.RotateEveryDays, &it.Status, &it.Notes,
 			&it.HasTOTP, &it.BreachCount, &it.BreachCheckedAt, &seatsJSON, &seatsArJSON); err != nil {
 			return nil, err
@@ -132,6 +144,21 @@ func (s *AccountStore) UpdateMeta(ctx context.Context, a *Account) error {
 		 WHERE id = $1`,
 		a.ID, a.CategoryID, a.Service, a.Website, a.Login, a.BillingPeriodMonths,
 		a.Amount, currencyOrUSD(a.Currency), dateParam(a.NextPaymentDate), a.Notes, a.RotateEveryDays)
+	if err != nil {
+		return err
+	}
+	if affected(res) == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// SetVariableRange sets (or, with nil values, clears) the account's own averaging period for
+// variable billing. Cleared means the global setting applies.
+func (s *AccountStore) SetVariableRange(ctx context.Context, id string, count *int, unit *string) error {
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE account SET variable_count = $2, variable_unit = $3, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
+		id, count, unit)
 	if err != nil {
 		return err
 	}

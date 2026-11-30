@@ -13,6 +13,7 @@ export function FinanceLayout() {
         <NavLink to="/finance/calendar" className={({ isActive }) => (isActive ? "active" : "")}>{t("finance.calendar")}</NavLink>
         <NavLink to="/finance/graph" className={({ isActive }) => (isActive ? "active" : "")}>{t("finance.graph")}</NavLink>
         <NavLink to="/finance/payments" className={({ isActive }) => (isActive ? "active" : "")}>{t("finance.payments")}</NavLink>
+        <NavLink to="/finance/variable" className={({ isActive }) => (isActive ? "active" : "")}>{t("finance.variable")}</NavLink>
       </Subnav>
       <div className="settings-content">
         <Outlet context={ctx} />

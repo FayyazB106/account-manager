@@ -16,7 +16,7 @@ var schemaSQL string
 // schemaVersion is the latest schema version. A fresh database applies schema.sql
 // (which is the full latest schema) and jumps straight to this version; an
 // existing database runs each newer step in `migrations`.
-const schemaVersion = 17
+const schemaVersion = 19
 
 // migrations holds incremental steps for databases created at an earlier version.
 // schema.sql already reflects the latest state, so a fresh install never runs these.
@@ -121,6 +121,13 @@ ALTER TABLE admin ADD COLUMN rotation_reminder_days INTEGER NOT NULL DEFAULT 255
 `,
 	17: `
 ALTER TABLE account ADD COLUMN currency TEXT NOT NULL DEFAULT 'USD';
+`,
+	18: `
+ALTER TABLE payment ADD COLUMN kind TEXT CHECK (kind IN ('subscription', 'top_up', 'other'));
+`,
+	19: `
+ALTER TABLE account ADD COLUMN variable_count INTEGER CHECK (variable_count BETWEEN 1 AND 120);
+ALTER TABLE account ADD COLUMN variable_unit TEXT CHECK (variable_unit IN ('cycles', 'months', 'years'));
 `,
 }
 

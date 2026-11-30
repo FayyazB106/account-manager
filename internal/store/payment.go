@@ -21,7 +21,9 @@ type Payment struct {
 	Note         *string   `json:"note,omitempty"`
 	AttachmentID *string   `json:"attachment_id,omitempty"`
 	Source       string    `json:"source"`
-	CreatedAt    time.Time `json:"created_at"`
+	// Type is what the payment was for: "subscription", "top_up" or "other" (nil = not set).
+	Type      *string   `json:"type,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 
 	// AttachmentName is the linked invoice's filename, joined in for display. It is
 	// NULL when no attachment is linked (or the linked one was deleted).
@@ -54,7 +56,7 @@ func NewPaymentStore(db *sql.DB) *PaymentStore {
 func (s *PaymentStore) ListByAccount(ctx context.Context, accountID string) ([]Payment, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT p.id, p.account_id, p.paid_on, p.amount, p.currency, p.note,
-		        p.attachment_id, p.source, p.created_at, att.filename
+		        p.attachment_id, p.source, p.created_at, att.filename, p.kind
 		 FROM payment p
 		 LEFT JOIN attachment att ON att.id = p.attachment_id
 		 WHERE p.account_id = $1
@@ -67,7 +69,7 @@ func (s *PaymentStore) ListByAccount(ctx context.Context, accountID string) ([]P
 	for rows.Next() {
 		var p Payment
 		if err := rows.Scan(&p.ID, &p.AccountID, &p.PaidOn, &p.Amount, &p.Currency,
-			&p.Note, &p.AttachmentID, &p.Source, &p.CreatedAt, &p.AttachmentName); err != nil {
+			&p.Note, &p.AttachmentID, &p.Source, &p.CreatedAt, &p.AttachmentName, &p.Type); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -80,7 +82,7 @@ func (s *PaymentStore) ListByAccount(ctx context.Context, accountID string) ([]P
 func (s *PaymentStore) ListAll(ctx context.Context) ([]PaymentListItem, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT p.id, p.account_id, p.paid_on, p.amount, p.currency, p.note,
-		        p.attachment_id, p.source, p.created_at, att.filename,
+		        p.attachment_id, p.source, p.created_at, att.filename, p.kind,
 		        a.service, a.category_id, c.name, c.icon, a.billing_period_months,
 		        (SELECT json_group_array(user_name)
 		           FROM (SELECT user_name FROM account_user WHERE account_id = a.id ORDER BY position)) AS seats,
@@ -100,7 +102,7 @@ func (s *PaymentStore) ListAll(ctx context.Context) ([]PaymentListItem, error) {
 		var p PaymentListItem
 		var seatsJSON, seatsArJSON string
 		if err := rows.Scan(&p.ID, &p.AccountID, &p.PaidOn, &p.Amount, &p.Currency,
-			&p.Note, &p.AttachmentID, &p.Source, &p.CreatedAt, &p.AttachmentName,
+			&p.Note, &p.AttachmentID, &p.Source, &p.CreatedAt, &p.AttachmentName, &p.Type,
 			&p.Service, &p.CategoryID, &p.CategoryName, &p.CategoryIcon, &p.BillingPeriodMonths,
 			&seatsJSON, &seatsArJSON); err != nil {
 			return nil, err
@@ -120,10 +122,10 @@ func (s *PaymentStore) ListAll(ctx context.Context) ([]PaymentListItem, error) {
 func (s *PaymentStore) Create(ctx context.Context, p *Payment) (string, error) {
 	var id string
 	err := s.db.QueryRowContext(ctx,
-		`INSERT INTO payment (account_id, paid_on, amount, currency, note, attachment_id, source)
-		 VALUES ($1, $2, $3, $4, $5, $6, 'manual')
+		`INSERT INTO payment (account_id, paid_on, amount, currency, note, attachment_id, source, kind)
+		 VALUES ($1, $2, $3, $4, $5, $6, 'manual', $7)
 		 RETURNING id`,
-		p.AccountID, dateParam(&p.PaidOn), p.Amount, p.Currency, p.Note, p.AttachmentID,
+		p.AccountID, dateParam(&p.PaidOn), p.Amount, p.Currency, p.Note, p.AttachmentID, p.Type,
 	).Scan(&id)
 	return id, err
 }
@@ -132,9 +134,9 @@ func (s *PaymentStore) Create(ctx context.Context, p *Payment) (string, error) {
 func (s *PaymentStore) Update(ctx context.Context, p *Payment) error {
 	res, err := s.db.ExecContext(ctx,
 		`UPDATE payment SET
-		   paid_on = $2, amount = $3, currency = $4, note = $5, attachment_id = $6
+		   paid_on = $2, amount = $3, currency = $4, note = $5, attachment_id = $6, kind = $7
 		 WHERE id = $1`,
-		p.ID, dateParam(&p.PaidOn), p.Amount, p.Currency, p.Note, p.AttachmentID)
+		p.ID, dateParam(&p.PaidOn), p.Amount, p.Currency, p.Note, p.AttachmentID, p.Type)
 	if err != nil {
 		return err
 	}
@@ -207,9 +209,9 @@ func (s *PaymentStore) ImportMany(ctx context.Context, accountID string, ps []Pa
 			continue
 		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO payment (account_id, paid_on, amount, currency, note, source)
-			 VALUES ($1, $2, $3, $4, $5, 'manual')`,
-			accountID, dateParam(&p.PaidOn), p.Amount, p.Currency, p.Note); err != nil {
+			`INSERT INTO payment (account_id, paid_on, amount, currency, note, source, kind)
+			 VALUES ($1, $2, $3, $4, $5, 'manual', $6)`,
+			accountID, dateParam(&p.PaidOn), p.Amount, p.Currency, p.Note, p.Type); err != nil {
 			return 0, 0, err
 		}
 		added++

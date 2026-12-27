@@ -75,6 +75,8 @@ export function AccountsPage() {
     let list = categoryId ? accounts.filter((a) => a.category_id === categoryId) : accounts;
     if (fStatus === "action") list = list.filter(isLapsed);
     else if (fStatus) list = list.filter((a) => a.status === fStatus);
+    // Deactivated accounts have been dealt with, so the due filters leave them out.
+    if (fPayment || fRotation || fPayDate || fRotDate) list = list.filter((a) => a.status === "active");
     if (fPayment) list = list.filter((a) => statusMatches(fPayment, paymentStatus(a.next_payment_date)));
     if (fRotation) list = list.filter((a) => statusMatches(fRotation, paymentStatus(rotationDueDate(a.password_changed_at, a.rotate_every_days) ?? undefined)));
     if (fPayDate) list = list.filter((a) => (a.next_payment_date ?? "").slice(0, 10) === fPayDate);
@@ -151,11 +153,13 @@ export function AccountsPage() {
         </select>
         <select dir="ltr" value={fPayment} onChange={(e) => setParam("payment", e.target.value)}>
           <option value="">{t("accounts.fPayment")}: {t("accounts.filterAll")}</option>
+          <option value="due">{t("accounts.optDue")}</option>
           <option value="soon">{t("accounts.optSoon")}</option>
           <option value="overdue">{t("accounts.optOverdue")}</option>
         </select>
         <select dir="ltr" value={fRotation} onChange={(e) => setParam("rotation", e.target.value)}>
           <option value="">{t("accounts.fRotation")}: {t("accounts.filterAll")}</option>
+          <option value="due">{t("accounts.optDue")}</option>
           <option value="soon">{t("accounts.optSoon")}</option>
           <option value="overdue">{t("accounts.optOverdue")}</option>
         </select>

@@ -43,28 +43,20 @@ export function HomePage() {
   const navigate = useNavigate();
   const health = loadHealthCache()?.report ?? null;
 
-  // Soonest upcoming (or most overdue) payment.
-  const nextPay = accounts
+  // A deactivated account has been dealt with (like a paid one), so only active accounts
+  // are flagged. Each list is soonest (most overdue) first.
+  const active = accounts.filter((a) => a.status === "active");
+  const payments: DueItem[] = active
     .filter((a) => a.next_payment_date)
-    .sort((a, b) => (a.next_payment_date! < b.next_payment_date! ? -1 : 1))[0];
-
-  // Soonest password rotation due.
-  const rotItems = accounts
+    .map((a) => ({ a, date: a.next_payment_date!.slice(0, 10), days: daysUntil(new Date(a.next_payment_date!.slice(0, 10) + "T00:00:00")) }))
+    .sort((x, y) => x.days - y.days || x.a.service.localeCompare(y.a.service));
+  const rotations: DueItem[] = active
     .filter((a) => a.rotate_every_days)
-    .map((a) => ({ a, due: rotationDue(a)! }))
-    .sort((x, y) => (x.due < y.due ? -1 : 1));
-  const nextRot = rotItems[0];
-
-  const payDays = nextPay ? daysUntil(new Date(nextPay.next_payment_date!)) : null;
-  const rotDays = nextRot ? daysUntil(nextRot.due) : null;
-
-  // How many accounts share the soonest payment / rotation day (for the tile hint).
-  const payKey = nextPay?.next_payment_date?.slice(0, 10);
-  const payCount = payKey ? accounts.filter((a) => a.next_payment_date?.slice(0, 10) === payKey).length : 0;
-  const rotKey = nextRot?.due.toISOString().slice(0, 10);
-  const rotCount = rotKey ? rotItems.filter((x) => x.due.toISOString().slice(0, 10) === rotKey).length : 0;
-  const payHint = nextPay ? (payCount > 1 ? t("home.accountsCount", { count: payCount }) : nextPay.service) : t("home.noDatedPayments");
-  const rotHint = nextRot ? (rotCount > 1 ? t("home.accountsCount", { count: rotCount }) : nextRot.a.service) : t("home.noRotationPolicies");
+    .map((a) => {
+      const due = rotationDue(a)!;
+      return { a, date: due.toISOString().slice(0, 10), days: daysUntil(due) };
+    })
+    .sort((x, y) => x.days - y.days || x.a.service.localeCompare(y.a.service));
 
   return (
     <>
@@ -78,21 +70,21 @@ export function HomePage() {
           hint={health ? t("home.viewReport") : t("home.notScanned")}
           onClick={() => navigate("/health")}
         />
-        <Tile
+        <DueTile
           icon={<FaMoneyBillWave />}
           label={t("home.nextPayment")}
-          value={payDays !== null ? countdownLabel(t, payDays) : t("common.none")}
-          hint={payHint}
-          danger={payDays !== null && payDays <= 7}
-          onClick={nextPay ? () => navigate(`/accounts?paydate=${nextPay.next_payment_date!.slice(0, 10)}`) : undefined}
+          items={payments}
+          emptyHint={t("home.noDatedPayments")}
+          onOpenDue={() => navigate("/accounts?payment=due")}
+          onOpenDate={(date) => navigate(`/accounts?paydate=${date}`)}
         />
-        <Tile
+        <DueTile
           icon={<FaSyncAlt />}
           label={t("home.nextRotation")}
-          value={rotDays !== null ? countdownLabel(t, rotDays) : t("common.none")}
-          hint={rotHint}
-          danger={rotDays !== null && rotDays <= 7}
-          onClick={nextRot ? () => navigate(`/accounts?rotdate=${nextRot.due.toISOString().slice(0, 10)}`) : undefined}
+          items={rotations}
+          emptyHint={t("home.noRotationPolicies")}
+          onOpenDue={() => navigate("/accounts?rotation=due")}
+          onOpenDate={(date) => navigate(`/accounts?rotdate=${date}`)}
         />
         <Tile
           icon={<FaShieldAlt />}
@@ -127,6 +119,40 @@ function Tile({
       <div className={`tile-value ${danger ? "danger-text" : ""}`}>{value}</div>
       {hint && <div className="muted tile-hint">{hint}</div>}
     </div>
+  );
+}
+
+type DueItem = { a: AccountListItem; date: string; days: number };
+
+// A card is red when something is overdue or due within this many days.
+const RED_DAYS = 7;
+
+// DueTile shows the most urgent item, naming how many others are also in the red. Clicking
+// opens the account list filtered to all of them (or to the soonest day when none is red).
+function DueTile({ icon, label, items, emptyHint, onOpenDue, onOpenDate }: {
+  icon: React.ReactNode;
+  label: string;
+  items: DueItem[];
+  emptyHint: string;
+  onOpenDue: () => void;
+  onOpenDate: (date: string) => void;
+}) {
+  const { t } = useTranslation();
+  const first = items[0];
+  const red = items.filter((x) => x.days <= RED_DAYS).length;
+  // In the red: everything red. Otherwise: whatever else falls on the soonest day.
+  const shown = red > 0 ? red : items.filter((x) => x.date === first?.date).length;
+  let hint = emptyHint;
+  if (first) hint = shown > 1 ? t("home.andOthers", { service: first.a.service, count: shown - 1 }) : first.a.service;
+  return (
+    <Tile
+      icon={icon}
+      label={label}
+      value={first ? countdownLabel(t, first.days) : t("common.none")}
+      hint={hint}
+      danger={red > 0}
+      onClick={first ? () => (red > 0 ? onOpenDue() : onOpenDate(first.date)) : undefined}
+    />
   );
 }
 

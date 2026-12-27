@@ -169,8 +169,8 @@ export function AccountRow({ account, onOpen, onMenu }: { account: AccountListIt
           ? <span className="status-dot status-lapsed" title={t("accounts.subLapsedTitle")} aria-label={t("accounts.subLapsed")} />
           : <StatusBadge status={account.status} />}
       </td>
-      <td><PaymentCell date={account.next_payment_date} /></td>
-      <td><PaymentCell date={rotateDue} /></td>
+      <td><PaymentCell date={account.next_payment_date} quiet={!isActive} /></td>
+      <td><PaymentCell date={rotateDue} quiet={!isActive} /></td>
       <td className="open-cell">
         <button className="open-btn" title={t("accounts.open")} onClick={onOpen}><FaChevronRight size={14} /></button>
       </td>
@@ -284,7 +284,7 @@ export function AccountGeneral({
           </dd></div>
           <div>
             <dt>{t("accounts.nextPaymentShort")}</dt>
-            <dd>{account.next_payment_date ? <PaymentCell date={account.next_payment_date} /> : "—"}</dd>
+            <dd>{account.next_payment_date ? <PaymentCell date={account.next_payment_date} quiet={account.status !== "active"} /> : "—"}</dd>
           </div>
           <div>
             <dt>{t("accounts.passwordRotation")}</dt>
@@ -353,12 +353,13 @@ export function AccountGeneral({
 
 // --- Small display pieces --------------------------------------------------
 
-function PaymentCell({ date }: { date?: string }) {
+// quiet: a deactivated account's dates are shown plainly, without overdue / due-soon colour.
+function PaymentCell({ date, quiet = false }: { date?: string; quiet?: boolean }) {
   const status = paymentStatus(date);
   if (status === "none") return <span className="muted">—</span>;
   const d = date!.slice(0, 10);
   // Color conveys overdue / due-soon; no extra suffix text needed.
-  return <span className={`pay pay-${status}`}>{d}</span>;
+  return <span className={`pay pay-${quiet ? "ok" : status}`}>{d}</span>;
 }
 
 export function DueSoonBanner({ accounts }: { accounts: AccountListItem[] }) {

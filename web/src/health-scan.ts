@@ -31,7 +31,7 @@ export async function runHealthScan(): Promise<HealthReport> {
     service: a.service,
     password: secrets[a.id] ?? "",
     changedAt: a.password_changed_at,
-    rotateEveryDays: a.rotate_every_days,
+    rotateEveryDays: a.status === "active" ? a.rotate_every_days : undefined, // none once deactivated
   }));
   const report = await analyze(items);
   const ts = Date.now();

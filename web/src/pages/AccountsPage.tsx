@@ -63,8 +63,12 @@ export function AccountsPage() {
   // Right-click menu on a row, and the account being duplicated (if any).
   const [menu, setMenu] = useState<{ x: number; y: number; account: AccountListItem } | null>(null);
   const [dupe, setDupe] = useState<AccountListItem | null>(null);
-  const [sortKey, setSortKey] = useState<SortKey>("service");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  // The column the user clicked. Until then, a due filter lists the earliest date first
+  // and the plain list is by service.
+  const [chosenSort, setChosenSort] = useState<{ key: SortKey; dir: "asc" | "desc" } | null>(null);
+  const sortKey: SortKey = chosenSort?.key
+    ?? (fPayment || fPayDate ? "next_payment" : fRotation || fRotDate ? "rotation" : "service");
+  const sortDir = chosenSort?.dir ?? "asc";
 
   const cat = categoryId ? categories.find((c) => c.id === categoryId) : undefined;
   const title = categoryId
@@ -114,8 +118,7 @@ export function AccountsPage() {
   );
 
   function toggleSort(key: SortKey) {
-    if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-    else { setSortKey(key); setSortDir("asc"); }
+    setChosenSort({ key, dir: sortKey === key && sortDir === "asc" ? "desc" : "asc" });
   }
 
   function SortHead({ k, label, center }: { k: SortKey; label: string; center?: boolean }) {
